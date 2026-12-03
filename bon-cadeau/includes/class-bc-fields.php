@@ -44,9 +44,10 @@ class BC_Fields {
 				'input'  => 'date',
 			),
 			'valeur'          => array(
-				'label'  => __( 'Valeur', 'bon-cadeau' ),
-				'type'   => 'manual',
-				'sample' => '50',
+				'label'       => __( 'Valeur', 'bon-cadeau' ),
+				'type'        => 'manual',
+				'sample'      => '50',
+				'placeholder' => __( 'Ex. : 50 ou « Massage 1h »', 'bon-cadeau' ),
 				'input'  => 'text',
 			),
 			'beneficiaire'    => array(
@@ -110,15 +111,30 @@ class BC_Fields {
 
 	/**
 	 * Replace {placeholders} with values.
+	 *
+	 * A currency sign written right after a placeholder ("{valeur} €") is kept only
+	 * when the value is a number: "50" gives "50 €", "Massage 1h" gives "Massage 1h".
 	 */
 	public static function replace( $text, array $values ) {
 		return preg_replace_callback(
-			'/\{([a-z0-9_]+)\}/',
+			'/\{([a-z0-9_]+)\}(\s*(?:€|\$|£|EUR|CHF)(?![\p{L}\p{N}]))?/u',
 			function ( $m ) use ( $values ) {
-				return isset( $values[ $m[1] ] ) ? (string) $values[ $m[1] ] : '';
+				$value = isset( $values[ $m[1] ] ) ? (string) $values[ $m[1] ] : '';
+				$sign  = $m[2] ?? '';
+				if ( '' !== $sign && ! self::is_amount( $value ) ) {
+					$sign = '';
+				}
+				return $value . $sign;
 			},
 			$text
 		);
+	}
+
+	/**
+	 * True for "50", "50,00", "1 250.5"…
+	 */
+	public static function is_amount( $value ) {
+		return (bool) preg_match( '/^\s*\d[\d\s\x{00A0}\x{202F}]*(?:[.,]\d+)?\s*$/u', (string) $value );
 	}
 
 	/**

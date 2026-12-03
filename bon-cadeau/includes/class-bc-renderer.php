@@ -66,7 +66,26 @@ class BC_Renderer {
 		$ascent  = -$asc_box[7];
 		$descent = $des_box[1];
 
-		$lines = self::wrap( $text, $font, $size_pt, $box_w );
+		if ( ! empty( $zone['fit'] ) ) {
+			// Shrink the font so that each line fits the zone width without wrapping.
+			$lines = preg_split( '/\r\n|\r|\n/', $text );
+			$max_w = 0;
+			foreach ( $lines as $line ) {
+				$bbox  = imagettfbbox( $size_pt, 0, $font, $line );
+				$max_w = max( $max_w, $bbox[2] - $bbox[0] );
+			}
+			if ( $max_w > $box_w ) {
+				$ratio    = max( 0.3, $box_w / $max_w );
+				$new_lh   = $lh * $ratio;
+				$box_y   += ( $lh - $new_lh ) / 2; // Keep the first line vertically centred where it was.
+				$size_pt *= $ratio;
+				$lh       = $new_lh;
+				$ascent  *= $ratio;
+				$descent *= $ratio;
+			}
+		} else {
+			$lines = self::wrap( $text, $font, $size_pt, $box_w );
+		}
 		foreach ( $lines as $i => $line ) {
 			$bbox   = imagettfbbox( $size_pt, 0, $font, $line );
 			$line_w = $bbox[2] - $bbox[0];

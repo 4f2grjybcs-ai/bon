@@ -47,6 +47,8 @@ class BC_Template {
 				'uppercase' => false,
 			)
 		);
+		// "Fit on one line": on by default for the value zone (its text length varies: "50" or "Massage duo 1h").
+		$fit = array_key_exists( 'fit', $z ) ? ! empty( $z['fit'] ) : false !== strpos( (string) $z['text'], '{valeur}' );
 		return array(
 			'id'        => preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $z['id'] ),
 			'text'      => sanitize_textarea_field( (string) $z['text'] ),
@@ -58,6 +60,7 @@ class BC_Template {
 			'color'     => sanitize_hex_color( $z['color'] ) ? sanitize_hex_color( $z['color'] ) : '#222222',
 			'align'     => in_array( $z['align'], array( 'left', 'center', 'right' ), true ) ? $z['align'] : 'left',
 			'uppercase' => ! empty( $z['uppercase'] ),
+			'fit'       => $fit,
 		);
 	}
 

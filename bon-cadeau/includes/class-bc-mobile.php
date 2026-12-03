@@ -234,8 +234,11 @@ class BC_Mobile {
 					type="<?php echo esc_attr( $field['input'] ); ?>"
 					name="bc[<?php echo esc_attr( $key ); ?>]"
 					value="<?php echo esc_attr( $value ); ?>"
-					<?php echo 'valeur' === $key ? 'inputmode="decimal"' : ''; ?>
-					<?php echo $auto ? 'placeholder="' . esc_attr__( 'Automatique', 'bon-cadeau' ) . '"' : ''; ?>
+					<?php if ( $auto ) : ?>
+						placeholder="<?php esc_attr_e( 'Automatique', 'bon-cadeau' ); ?>"
+					<?php elseif ( ! empty( $field['placeholder'] ) ) : ?>
+						placeholder="<?php echo esc_attr( $field['placeholder'] ); ?>"
+					<?php endif; ?>
 					<?php echo $autofocus ? 'autofocus' : ''; ?> />
 			<?php endif; ?>
 		</label>
@@ -334,7 +337,7 @@ class BC_Mobile {
 						<span class="l1"><strong><?php echo esc_html( $v['code'] ?? $post->post_title ); ?></strong> <span class="badge <?php echo esc_attr( $badge[0] ); ?>"><?php echo esc_html( $badge[1] ); ?></span></span>
 						<span class="l2"><?php
 						$amount = $v['valeur'] ?? '';
-						if ( is_numeric( str_replace( ',', '.', $amount ) ) ) {
+						if ( BC_Fields::is_amount( $amount ) ) {
 							$amount .= ' €';
 						}
 						echo esc_html( trim( $amount . ' · ' . ( $v['beneficiaire'] ?? '' ), ' ·' ) );

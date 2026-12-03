@@ -66,12 +66,22 @@ Si l'adresse courte ne marche pas sur votre hébergement, utilisez `https://votr
 | Numéro du bon | auto | `{numero}` |
 | Date d'émission | auto | `{date_emission}` |
 | Date d'expiration | auto (émission + validité) | `{date_expiration}` |
-| Valeur | à remplir | `{valeur}` |
+| Valeur (montant **ou texte**, ex. « Massage 1h ») | à remplir | `{valeur}` |
 | Bénéficiaire | à remplir | `{beneficiaire}` |
 | Offert par | à remplir | `{offert_par}` |
 | Prestation / produit | à remplir | `{prestation}` |
 | Message personnalisé | à remplir | `{message}` |
 | Champs personnalisés | à remplir | `{votre_champ}` |
+
+## Valeur : montant ou texte
+
+Le champ « Valeur » accepte un montant (`50`) ou un texte (`Massage duo 1h`).
+Avec une zone `{valeur} €` :
+- `50` → **50 €**
+- `Massage duo 1h` → **Massage duo 1h** (le € est retiré automatiquement)
+
+La zone de la valeur réduit sa taille de texte pour tenir sur une ligne
+(option « Réduire le texte pour tenir sur une ligne », réglable sur chaque zone).
 
 ## Notes techniques
 

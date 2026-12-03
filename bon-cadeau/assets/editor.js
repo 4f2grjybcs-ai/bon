@@ -68,14 +68,24 @@
 	function styleZone($z, z) {
 		var s = scale();
 		$z.css({ left: z.x + '%', top: z.y + '%', width: z.w + '%' });
-		$z.find('.bc-zone-text').text(sampleText(z.text)).css({
+		var $t = $z.find('.bc-zone-text').text(sampleText(z.text)).css({
 			fontFamily: '"bc-' + z.font + '", sans-serif',
 			fontSize: (z.size * s) + 'px',
 			lineHeight: cfg.lineHeight,
 			color: z.color,
 			textAlign: z.align,
-			textTransform: z.uppercase ? 'uppercase' : 'none'
+			textTransform: z.uppercase ? 'uppercase' : 'none',
+			whiteSpace: z.fit ? 'pre' : 'pre-wrap',
+			paddingTop: 0
 		});
+		// Same rule as the server: shrink to fit the zone width (min 30%).
+		if (z.fit && $t[0].scrollWidth > $z[0].clientWidth) {
+			var ratio = Math.max(0.3, $z[0].clientWidth / $t[0].scrollWidth);
+			$t.css({
+				fontSize: (z.size * s * ratio) + 'px',
+				paddingTop: (z.size * s * cfg.lineHeight * (1 - ratio) / 2) + 'px'
+			});
+		}
 	}
 
 	function refreshZone(z) {
@@ -139,7 +149,7 @@
 	var $panel = $('#bc-zone-panel');
 	var inputs = {
 		text: $('#bc-z-text'), font: $('#bc-z-font'), size: $('#bc-z-size'), color: $('#bc-z-color'),
-		align: $('#bc-z-align'), uppercase: $('#bc-z-uppercase'), x: $('#bc-z-x'), y: $('#bc-z-y'), w: $('#bc-z-w')
+		align: $('#bc-z-align'), uppercase: $('#bc-z-uppercase'), fit: $('#bc-z-fit'), x: $('#bc-z-x'), y: $('#bc-z-y'), w: $('#bc-z-w')
 	};
 
 	function select(id) {
@@ -156,7 +166,7 @@
 	function fillPanel(z) {
 		$.each(inputs, function (key, $in) {
 			if ($in.is(':focus')) { return; }
-			if (key === 'uppercase') { $in.prop('checked', !!z.uppercase); } else { $in.val(z[key]); }
+			if ($in.is(':checkbox')) { $in.prop('checked', !!z[key]); } else { $in.val(z[key]); }
 		});
 	}
 
@@ -164,7 +174,7 @@
 		$in.on('input change', function () {
 			var z = findZone(selected);
 			if (!z) { return; }
-			if (key === 'uppercase') {
+			if ($in.is(':checkbox')) {
 				z[key] = $in.is(':checked');
 			} else if (['size', 'x', 'y', 'w'].indexOf(key) !== -1) {
 				var v = parseFloat($in.val());
@@ -192,7 +202,7 @@
 
 	$('#bc-add-zone').on('click', function () {
 		if (!imageUrl) { return; }
-		var z = { id: uid(), text: '{valeur} €', x: 10, y: 10, w: 40, size: Math.round(($img[0].naturalHeight || 800) / 15), font: 'dejavu-sans', color: '#222222', align: 'left', uppercase: false };
+		var z = { id: uid(), text: '{valeur} €', x: 10, y: 10, w: 40, size: Math.round(($img[0].naturalHeight || 800) / 15), font: 'dejavu-sans', color: '#222222', align: 'left', uppercase: false, fit: true };
 		zones.push(z);
 		renderZones();
 		select(z.id);

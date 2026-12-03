@@ -212,6 +212,7 @@ class BC_Admin {
 									</label>
 									<label class="bc-check"><input type="checkbox" id="bc-z-uppercase" /> <?php esc_html_e( 'Majuscules', 'bon-cadeau' ); ?></label>
 								</div>
+								<label class="bc-check"><input type="checkbox" id="bc-z-fit" /> <?php esc_html_e( 'Réduire le texte pour tenir sur une ligne', 'bon-cadeau' ); ?></label>
 								<div class="bc-row bc-row-4">
 									<label>X % <input type="number" id="bc-z-x" min="0" max="100" step="0.1" /></label>
 									<label>Y % <input type="number" id="bc-z-y" min="0" max="100" step="0.1" /></label>
@@ -402,7 +403,7 @@ class BC_Admin {
 				<?php if ( 'textarea' === $field['input'] ) : ?>
 					<textarea id="<?php echo esc_attr( $id ); ?>" name="bc[<?php echo esc_attr( $key ); ?>]" rows="3" class="large-text"><?php echo esc_textarea( $value ); ?></textarea>
 				<?php else : ?>
-					<input type="<?php echo esc_attr( $field['input'] ); ?>" id="<?php echo esc_attr( $id ); ?>" name="bc[<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( $value ); ?>" class="regular-text" <?php echo $auto ? 'placeholder="' . esc_attr__( 'Automatique', 'bon-cadeau' ) . '"' : ''; ?> />
+					<input type="<?php echo esc_attr( $field['input'] ); ?>" id="<?php echo esc_attr( $id ); ?>" name="bc[<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( $value ); ?>" class="regular-text" placeholder="<?php echo esc_attr( $auto ? __( 'Automatique', 'bon-cadeau' ) : ( $field['placeholder'] ?? '' ) ); ?>" />
 				<?php endif; ?>
 				<code class="bc-key">{<?php echo esc_html( $key ); ?>}</code>
 			</td>
