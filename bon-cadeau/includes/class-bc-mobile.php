@@ -338,7 +338,7 @@ class BC_Mobile {
 						<span class="l2"><?php
 						$amount = $v['valeur'] ?? '';
 						if ( BC_Fields::is_amount( $amount ) ) {
-							$amount .= ' €';
+							$amount = BC_Fields::money( $amount );
 						}
 						echo esc_html( trim( $amount . ' · ' . ( $v['beneficiaire'] ?? '' ), ' ·' ) );
 						?></span>

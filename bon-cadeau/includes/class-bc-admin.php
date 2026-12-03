@@ -70,6 +70,8 @@ class BC_Admin {
 					'samples'    => BC_Fields::samples(),
 					'imageUrl'   => BC_Template::image_url( $template ),
 					'lineHeight' => BC_Renderer::LINE_HEIGHT,
+					'currency'   => BC_Fields::currency(),
+					'signs'      => BC_Fields::CURRENCY_SIGNS,
 					'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
 					'nonce'      => wp_create_nonce( 'bc_preview' ),
 					'i18n'       => array(
@@ -233,6 +235,18 @@ class BC_Admin {
 							<label><?php esc_html_e( 'Validité par défaut (mois, 0 = illimitée)', 'bon-cadeau' ); ?>
 								<input type="number" min="0" name="validity_months" value="<?php echo esc_attr( $t['validity_months'] ); ?>" />
 							</label>
+							<div class="bc-row">
+								<label><?php esc_html_e( 'Devise', 'bon-cadeau' ); ?>
+									<input type="text" name="currency" maxlength="10" value="<?php echo esc_attr( $t['currency'] ); ?>" placeholder="CHF" />
+								</label>
+								<label><?php esc_html_e( 'Position', 'bon-cadeau' ); ?>
+									<select name="currency_position">
+										<option value="before" <?php selected( $t['currency_position'], 'before' ); ?>><?php esc_html_e( 'Avant (CHF 50)', 'bon-cadeau' ); ?></option>
+										<option value="after" <?php selected( $t['currency_position'], 'after' ); ?>><?php esc_html_e( 'Après (50 CHF)', 'bon-cadeau' ); ?></option>
+									</select>
+								</label>
+							</div>
+							<p class="description"><?php esc_html_e( 'Écrivez « {valeur} CHF » dans une zone : la devise s’affiche seulement si la valeur est un montant.', 'bon-cadeau' ); ?></p>
 							<label><?php esc_html_e( 'Champs personnalisés (un libellé par ligne)', 'bon-cadeau' ); ?>
 								<textarea name="custom_fields" rows="3" placeholder="<?php esc_attr_e( "Ex. : Nombre de personnes\nAdresse de l'établissement", 'bon-cadeau' ); ?>"><?php echo esc_textarea( implode( "\n", wp_list_pluck( $t['custom_fields'], 'label' ) ) ); ?></textarea>
 							</label>

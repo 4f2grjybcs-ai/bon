@@ -16,11 +16,13 @@ class BC_Template {
 			'image_id'        => 0,
 			'code_prefix'     => 'BC-',
 			'validity_months' => 12,
+			'currency'          => 'CHF',
+			'currency_position' => 'before',
 			'custom_fields'   => array(),
 			'email_subject'   => __( 'Votre bon cadeau', 'bon-cadeau' ),
-			'email_body'      => __( "Bonjour {beneficiaire},\n\nVous trouverez ci-joint votre bon cadeau d'une valeur de {valeur} €.\nCode : {code} — valable jusqu'au {date_expiration}.\n\nÀ très bientôt !", 'bon-cadeau' ),
+			'email_body'      => __( "Bonjour {beneficiaire},\n\nVous trouverez ci-joint votre bon cadeau d'une valeur de {valeur} CHF.\nCode : {code} — valable jusqu'au {date_expiration}.\n\nÀ très bientôt !", 'bon-cadeau' ),
 			'zones'           => array(
-				self::zone( array( 'text' => '{valeur} €', 'x' => 55, 'y' => 30, 'w' => 40, 'size' => 90, 'font' => 'dejavu-sans-bold', 'align' => 'center' ) ),
+				self::zone( array( 'text' => '{valeur} CHF', 'x' => 55, 'y' => 30, 'w' => 40, 'size' => 90, 'font' => 'dejavu-sans-bold', 'align' => 'center' ) ),
 				self::zone( array( 'text' => 'Offert à {beneficiaire}', 'x' => 55, 'y' => 50, 'w' => 40, 'size' => 36, 'align' => 'center' ) ),
 				self::zone( array( 'text' => 'De la part de {offert_par}', 'x' => 55, 'y' => 58, 'w' => 40, 'size' => 30, 'align' => 'center' ) ),
 				self::zone( array( 'text' => "Code : {code}\nValable jusqu'au {date_expiration}", 'x' => 55, 'y' => 80, 'w' => 40, 'size' => 24, 'align' => 'center' ) ),
@@ -87,6 +89,8 @@ class BC_Template {
 		$t['image_id']        = absint( $input['image_id'] ?? 0 );
 		$t['code_prefix']     = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) ( $input['code_prefix'] ?? '' ) );
 		$t['validity_months'] = max( 0, absint( $input['validity_months'] ?? 12 ) );
+		$t['currency']          = mb_substr( sanitize_text_field( $input['currency'] ?? '' ), 0, 10 );
+		$t['currency_position'] = 'after' === ( $input['currency_position'] ?? '' ) ? 'after' : 'before';
 		$t['email_subject']   = sanitize_text_field( $input['email_subject'] ?? '' );
 		$t['email_body']      = sanitize_textarea_field( $input['email_body'] ?? '' );
 

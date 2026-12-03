@@ -109,25 +109,55 @@ class BC_Fields {
 		return array_keys( $used );
 	}
 
+	/** Currency signs recognised next to a placeholder in a zone text. */
+	const CURRENCY_SIGNS = '€|\\$|£|EUR|CHF|SFr\\.|Fr\\.';
+
 	/**
 	 * Replace {placeholders} with values.
 	 *
-	 * A currency sign written right after a placeholder ("{valeur} €") is kept only
-	 * when the value is a number: "50" gives "50 €", "Massage 1h" gives "Massage 1h".
+	 * A currency sign written next to a placeholder ("{valeur} €", "CHF {valeur}") is
+	 * replaced by the currency chosen in the settings, and only kept when the value is
+	 * a number: "50" gives "CHF 50", "Massage 1h" gives "Massage 1h".
+	 *
+	 * @param array|null $currency [ 'symbol' => 'CHF', 'position' => 'before'|'after' ], defaults to the template settings.
 	 */
-	public static function replace( $text, array $values ) {
+	public static function replace( $text, array $values, $currency = null ) {
+		if ( null === $currency ) {
+			$currency = self::currency();
+		}
+		$sign = '(?:' . self::CURRENCY_SIGNS . ')';
 		return preg_replace_callback(
-			'/\{([a-z0-9_]+)\}(\s*(?:€|\$|£|EUR|CHF)(?![\p{L}\p{N}]))?/u',
-			function ( $m ) use ( $values ) {
-				$value = isset( $values[ $m[1] ] ) ? (string) $values[ $m[1] ] : '';
-				$sign  = $m[2] ?? '';
-				if ( '' !== $sign && ! self::is_amount( $value ) ) {
-					$sign = '';
-				}
-				return $value . $sign;
+			'/(?:(?<![\p{L}\p{N}])(' . $sign . ')\s*)?\{([a-z0-9_]+)\}(?:\s*(' . $sign . ')(?![\p{L}\p{N}]))?/u',
+			function ( $m ) use ( $values, $currency ) {
+				$value    = isset( $values[ $m[2] ] ) ? (string) $values[ $m[2] ] : '';
+				$has_sign = '' !== $m[1] || '' !== ( $m[3] ?? '' );
+				return ( $has_sign && self::is_amount( $value ) ) ? self::money( $value, $currency ) : $value;
 			},
 			$text
 		);
+	}
+
+	/**
+	 * Currency settings from the template.
+	 */
+	public static function currency() {
+		$t = BC_Template::get();
+		return array(
+			'symbol'   => $t['currency'],
+			'position' => $t['currency_position'],
+		);
+	}
+
+	/**
+	 * "50" → "CHF 50" (or "50 CHF").
+	 */
+	public static function money( $value, $currency = null ) {
+		$currency = $currency ? $currency : self::currency();
+		$value    = trim( (string) $value );
+		if ( '' === $currency['symbol'] ) {
+			return $value;
+		}
+		return 'after' === $currency['position'] ? $value . ' ' . $currency['symbol'] : $currency['symbol'] . ' ' . $value;
 	}
 
 	/**

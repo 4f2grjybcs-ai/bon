@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Bon Cadeau Generator
  * Description:       Génère des bons cadeaux (PNG / PDF) à partir de votre propre visuel, avec des zones de texte remplies automatiquement (code, dates, numéro) ou manuellement (valeur, bénéficiaire, message…).
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Bon Cadeau
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BC_VERSION', '1.2.0' );
+define( 'BC_VERSION', '1.3.0' );
 define( 'BC_FILE', __FILE__ );
 define( 'BC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BC_URL', plugin_dir_url( __FILE__ ) );

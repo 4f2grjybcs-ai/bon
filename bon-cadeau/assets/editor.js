@@ -20,9 +20,26 @@
 		return 'z' + Math.random().toString(36).slice(2, 8);
 	}
 
+	function isAmount(v) {
+		return /^\s*\d[\d\s\u00A0\u202F]*(?:[.,]\d+)?\s*$/.test(v);
+	}
+
+	function money(v) {
+		var c = cfg.currency;
+		v = String(v).trim();
+		if (!c.symbol) { return v; }
+		return c.position === 'after' ? v + ' ' + c.symbol : c.symbol + ' ' + v;
+	}
+
+	// Same rules as BC_Fields::replace() on the server.
+	var sign = '(?:' + cfg.signs + ')';
+	var placeholderRe = new RegExp('(?:(?<![\\p{L}\\p{N}])(' + sign + ')\\s*)?\\{([a-z0-9_]+)\\}(?:\\s*(' + sign + ')(?![\\p{L}\\p{N}]))?', 'gu');
+
 	function sampleText(text) {
-		return text.replace(/\{([a-z0-9_]+)\}/g, function (m, k) {
-			return cfg.samples[k] !== undefined ? cfg.samples[k] : m;
+		return text.replace(placeholderRe, function (m, before, k, after) {
+			if (cfg.samples[k] === undefined) { return m; }
+			var v = String(cfg.samples[k]);
+			return ((before || after) && isAmount(v)) ? money(v) : v;
 		});
 	}
 
@@ -202,7 +219,7 @@
 
 	$('#bc-add-zone').on('click', function () {
 		if (!imageUrl) { return; }
-		var z = { id: uid(), text: '{valeur} €', x: 10, y: 10, w: 40, size: Math.round(($img[0].naturalHeight || 800) / 15), font: 'dejavu-sans', color: '#222222', align: 'left', uppercase: false, fit: true };
+		var z = { id: uid(), text: '{valeur} CHF', x: 10, y: 10, w: 40, size: Math.round(($img[0].naturalHeight || 800) / 15), font: 'dejavu-sans', color: '#222222', align: 'left', uppercase: false, fit: true };
 		zones.push(z);
 		renderZones();
 		select(z.id);

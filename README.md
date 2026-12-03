@@ -24,7 +24,7 @@ Prérequis : PHP 7.4+ avec l'extension **GD + FreeType** (présente chez quasime
   (ex. 2000 px de large pour une impression nette).
 - **Ajouter une zone de texte**, puis la **déplacer à la souris** (poignée bleue à droite = largeur,
   flèches du clavier = ajustement fin, Maj+flèche = plus rapide).
-- Dans chaque zone, tapez le texte et **insérez des champs** : `{valeur} €`, `Offert à {beneficiaire}`,
+- Dans chaque zone, tapez le texte et **insérez des champs** : `{valeur} CHF`, `Offert à {beneficiaire}`,
   `Code : {code}`, `Valable jusqu'au {date_expiration}`…
 - Réglez police, taille, couleur, alignement, majuscules.
 - **Aperçu final** : montre le rendu exact généré par le serveur.
@@ -76,9 +76,13 @@ Si l'adresse courte ne marche pas sur votre hébergement, utilisez `https://votr
 ## Valeur : montant ou texte
 
 Le champ « Valeur » accepte un montant (`50`) ou un texte (`Massage duo 1h`).
-Avec une zone `{valeur} €` :
-- `50` → **50 €**
-- `Massage duo 1h` → **Massage duo 1h** (le € est retiré automatiquement)
+Avec une zone `{valeur} CHF` :
+- `50` → **CHF 50** (ou **50 CHF**)
+- `Massage duo 1h` → **Massage duo 1h** (la devise est retirée automatiquement)
+
+La devise (CHF par défaut) et sa position (avant / après) se règlent dans
+*Modèle du bon → Réglages*. Une zone écrite avec un autre symbole (`{valeur} €`, `Fr. {valeur}`…)
+affiche automatiquement la devise choisie.
 
 La zone de la valeur réduit sa taille de texte pour tenir sur une ligne
 (option « Réduire le texte pour tenir sur une ligne », réglable sur chaque zone).
