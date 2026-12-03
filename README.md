@@ -56,7 +56,7 @@ Ouvrez **`https://votre-site.fr/bons-cadeaux/`** sur votre téléphone (le lien 
 Astuce : dans le navigateur du téléphone, menu **Partager → « Sur l'écran d'accueil »** (iPhone) ou
 **⋮ → « Ajouter à l'écran d'accueil »** (Android) pour l'avoir comme une application.
 
-Si le lien affiche « page introuvable », allez une fois dans *Réglages → Permaliens* et cliquez **Enregistrer**.
+Si l'adresse courte ne marche pas sur votre hébergement, utilisez `https://votre-site.fr/?bc_app=1`.
 
 ## Champs disponibles
 

@@ -19,7 +19,30 @@ class BC_Mobile {
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'rewrite' ) );
 		add_filter( 'query_vars', array( __CLASS__, 'query_vars' ) );
-		add_action( 'template_redirect', array( __CLASS__, 'route' ) );
+		add_action( 'parse_request', array( __CLASS__, 'detect' ) );
+		// Priority 0: run before plugins that redirect 404 pages elsewhere.
+		add_action( 'template_redirect', array( __CLASS__, 'route' ), 0 );
+	}
+
+	/**
+	 * Recognise /bons-cadeaux/ even when the rewrite rules were not flushed
+	 * (or are overridden by another plugin / unusual permalink settings).
+	 */
+	public static function detect( $wp ) {
+		if ( ! empty( $wp->query_vars['bc_app'] ) ) {
+			return;
+		}
+		$path = (string) wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$home = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
+		if ( $home && 0 === strpos( $path, $home ) ) {
+			$path = substr( $path, strlen( $home ) );
+		}
+		$path = preg_replace( '#^index\.php/#', '', trim( $path, '/' ) );
+		if ( self::SLUG === $path ) {
+			$wp->query_vars = array( 'bc_app' => '1' );
+		} elseif ( self::SLUG . '/manifest.json' === $path ) {
+			$wp->query_vars = array( 'bc_app' => 'manifest' );
+		}
 	}
 
 	public static function rewrite() {
