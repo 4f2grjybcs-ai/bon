@@ -124,7 +124,7 @@ class BC_Admin {
 		set_transient( 'bc_error_' . get_current_user_id(), $message, 60 );
 	}
 
-	private static function action_url( $action, $post_id, array $args = array() ) {
+	public static function action_url( $action, $post_id, array $args = array() ) {
 		return wp_nonce_url(
 			add_query_arg( array_merge( array( 'action' => $action, 'id' => $post_id ), $args ), admin_url( 'admin-post.php' ) ),
 			$action . '_' . $post_id
@@ -468,6 +468,13 @@ class BC_Admin {
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::SLUG_CREATE ) ); ?>" class="page-title-action"><?php esc_html_e( 'Créer un bon', 'bon-cadeau' ); ?></a>
 			<hr class="wp-header-end" />
 			<?php self::notice(); ?>
+
+			<div class="bc-panel bc-mobile-link">
+				<strong><span class="dashicons dashicons-smartphone"></span> <?php esc_html_e( 'Créer les bons depuis votre téléphone :', 'bon-cadeau' ); ?></strong>
+				<input type="text" readonly value="<?php echo esc_attr( BC_Mobile::url() ); ?>" onclick="this.select()" />
+				<a class="button" href="<?php echo esc_url( BC_Mobile::url() ); ?>" target="_blank"><?php esc_html_e( 'Ouvrir', 'bon-cadeau' ); ?></a>
+				<p class="description"><?php esc_html_e( "Ouvrez ce lien sur votre téléphone (connecté à votre compte WordPress), puis « Ajouter à l'écran d'accueil » pour l'avoir comme une application.", 'bon-cadeau' ); ?></p>
+			</div>
 
 			<?php if ( $new_id && BC_Vouchers::POST_TYPE === get_post_type( $new_id ) ) : ?>
 				<div class="bc-panel bc-new">

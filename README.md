@@ -44,6 +44,20 @@ un e-mail pour l'envoyer directement.
 Pour chaque bon : **Voir**, **PDF**, **PNG**, **Imprimer**, **E-mail**, **Marquer utilisé**,
 **Supprimer**. Recherche par code, filtre valides / utilisés, statut « Expiré » automatique.
 
+### 4. Depuis votre téléphone 📱
+Ouvrez **`https://votre-site.fr/bons-cadeaux/`** sur votre téléphone (le lien exact est affiché en haut de
+*Bons cadeaux → Tous les bons*). Connectez-vous une fois avec votre compte WordPress, puis :
+
+- **Créer** : remplissez valeur, bénéficiaire… → **Générer le bon**.
+- Sur le bon créé : **Partager** (WhatsApp, SMS, Mail… avec le PDF), **Télécharger le PDF**, **Imprimer**,
+  **Envoyer par e-mail**, **Marquer comme utilisé**.
+- **Mes bons** : retrouver un bon par son code (pratique pour le valider en boutique).
+
+Astuce : dans le navigateur du téléphone, menu **Partager → « Sur l'écran d'accueil »** (iPhone) ou
+**⋮ → « Ajouter à l'écran d'accueil »** (Android) pour l'avoir comme une application.
+
+Si le lien affiche « page introuvable », allez une fois dans *Réglages → Permaliens* et cliquez **Enregistrer**.
+
 ## Champs disponibles
 
 | Champ | Type | Placeholder |

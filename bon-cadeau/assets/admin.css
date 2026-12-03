@@ -193,3 +193,12 @@
 	gap: 4px;
 }
 .bc-email-form[hidden] { display: none; }
+
+.bc-mobile-link {
+	margin-top: 12px !important;
+}
+.bc-mobile-link input[type="text"] {
+	width: 100%;
+	max-width: 420px;
+	margin: 0 6px;
+}

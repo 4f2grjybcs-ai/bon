@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Bon Cadeau Generator
  * Description:       Génère des bons cadeaux (PNG / PDF) à partir de votre propre visuel, avec des zones de texte remplies automatiquement (code, dates, numéro) ou manuellement (valeur, bénéficiaire, message…).
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Bon Cadeau
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BC_VERSION', '1.0.0' );
+define( 'BC_VERSION', '1.1.0' );
 define( 'BC_FILE', __FILE__ );
 define( 'BC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BC_URL', plugin_dir_url( __FILE__ ) );
@@ -25,6 +25,7 @@ require_once BC_DIR . 'includes/class-bc-fonts.php';
 require_once BC_DIR . 'includes/class-bc-renderer.php';
 require_once BC_DIR . 'includes/class-bc-vouchers.php';
 require_once BC_DIR . 'includes/class-bc-admin.php';
+require_once BC_DIR . 'includes/class-bc-mobile.php';
 
 /**
  * Capability required to manage vouchers (filterable).
@@ -62,13 +63,23 @@ register_activation_hook(
 		BC_Vouchers::register_post_type();
 		bc_storage_dir( 'vouchers' );
 		bc_storage_dir( 'fonts' );
+		delete_option( BC_Mobile::REWRITE_OPTION ); // Rewrite rules are flushed on the next init.
 		if ( false === get_option( BC_Template::OPTION ) ) {
 			add_option( BC_Template::OPTION, BC_Template::defaults(), '', false );
 		}
 	}
 );
 
+register_deactivation_hook(
+	__FILE__,
+	function () {
+		delete_option( BC_Mobile::REWRITE_OPTION );
+		flush_rewrite_rules( false );
+	}
+);
+
 add_action( 'init', array( 'BC_Vouchers', 'register_post_type' ) );
+BC_Mobile::init();
 
 if ( is_admin() ) {
 	BC_Admin::init();
