@@ -111,6 +111,41 @@ class BC_Vouchers {
 	}
 
 	/**
+	 * PDF with only the texts, at the real size of the voucher, to print onto
+	 * vouchers you already have (pre-printed). One page per voucher.
+	 *
+	 * @param int[]|null $post_ids Vouchers, or null for a test page with sample values.
+	 * @return string|WP_Error
+	 */
+	public static function overlay_pdf( $post_ids ) {
+		$template   = BC_Template::get();
+		$background = BC_Template::image_path( $template );
+		$layout     = BC_Template::print_layout( $template );
+		if ( ! $background || ! $layout ) {
+			return new WP_Error( 'bc_no_image', __( "Aucun visuel n'est défini : ajoutez-le dans « Modèle du bon ».", 'bon-cadeau' ) );
+		}
+		$sets = array();
+		if ( null === $post_ids ) {
+			$sets[]           = BC_Fields::samples();
+			$layout['border'] = true;
+		} else {
+			foreach ( $post_ids as $id ) {
+				$sets[] = self::display_values( (array) get_post_meta( $id, '_bc_values', true ) );
+			}
+		}
+		$images = array();
+		foreach ( $sets as $values ) {
+			$img = BC_Renderer::render( $background, $template['zones'], $values, $layout['h'] / $layout['w'] );
+			if ( is_wp_error( $img ) ) {
+				return $img;
+			}
+			$images[] = $img;
+		}
+		$pdf = BC_Renderer::pdf_from_pngs( $images, $layout );
+		return $pdf ? $pdf : new WP_Error( 'bc_pdf', __( 'Impossible de créer le PDF.', 'bon-cadeau' ) );
+	}
+
+	/**
 	 * Create a voucher from form input.
 	 *
 	 * @param array $input Unslashed form values, key => value.

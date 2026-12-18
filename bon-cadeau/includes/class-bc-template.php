@@ -18,6 +18,12 @@ class BC_Template {
 			'validity_months' => 12,
 			'currency'          => 'CHF',
 			'currency_position' => 'before',
+			// Printing the text only onto pre-printed vouchers.
+			'print_width_mm'    => 0, // 0 = automatic (210 mm wide, height from the visual's ratio).
+			'print_height_mm'   => 0,
+			'print_paper'       => 'card', // card | a4p | a4l.
+			'print_offset_x'    => 0,
+			'print_offset_y'    => 0,
 			'custom_fields'   => array(),
 			'email_subject'   => __( 'Votre bon cadeau', 'bon-cadeau' ),
 			'email_body'      => __( "Bonjour {beneficiaire},\n\nVous trouverez ci-joint votre bon cadeau d'une valeur de {valeur} CHF.\nCode : {code} — valable jusqu'au {date_expiration}.\n\nÀ très bientôt !", 'bon-cadeau' ),
@@ -66,6 +72,48 @@ class BC_Template {
 		);
 	}
 
+	private static function mm( $v, $min, $max ) {
+		return round( max( $min, min( $max, (float) str_replace( ',', '.', (string) $v ) ) ), 1 );
+	}
+
+	/**
+	 * Physical layout for printing the text onto a pre-printed voucher, in PDF points.
+	 *
+	 * @return array|false [ page_w, page_h, x, y, w, h, card_w_mm, card_h_mm ] (x, y from the top-left corner).
+	 */
+	public static function print_layout( array $t = null ) {
+		$t    = $t ? $t : self::get();
+		$path = self::image_path( $t );
+		$size = $path ? @getimagesize( $path ) : false;
+		if ( ! $size ) {
+			return false;
+		}
+		$ratio  = $size[1] / $size[0];
+		$card_w = $t['print_width_mm'] > 0 ? $t['print_width_mm'] : ( $t['print_height_mm'] > 0 ? $t['print_height_mm'] / $ratio : 210 );
+		$card_h = $t['print_height_mm'] > 0 ? $t['print_height_mm'] : $card_w * $ratio;
+		$pt     = 72 / 25.4;
+		switch ( $t['print_paper'] ) {
+			case 'a4p':
+				$page = array( 210, 297 );
+				break;
+			case 'a4l':
+				$page = array( 297, 210 );
+				break;
+			default:
+				$page = array( $card_w, $card_h );
+		}
+		return array(
+			'page_w'    => $page[0] * $pt,
+			'page_h'    => $page[1] * $pt,
+			'x'         => $t['print_offset_x'] * $pt,
+			'y'         => $t['print_offset_y'] * $pt,
+			'w'         => $card_w * $pt,
+			'h'         => $card_h * $pt,
+			'card_w_mm' => round( $card_w, 1 ),
+			'card_h_mm' => round( $card_h, 1 ),
+		);
+	}
+
 	private static function clamp( $v, $min, $max ) {
 		return round( max( $min, min( $max, $v ) ), 3 );
 	}
@@ -91,6 +139,11 @@ class BC_Template {
 		$t['validity_months'] = max( 0, absint( $input['validity_months'] ?? 12 ) );
 		$t['currency']          = mb_substr( sanitize_text_field( $input['currency'] ?? '' ), 0, 10 );
 		$t['currency_position'] = 'after' === ( $input['currency_position'] ?? '' ) ? 'after' : 'before';
+		$t['print_width_mm']    = self::mm( $input['print_width_mm'] ?? 0, 0, 1000 );
+		$t['print_height_mm']   = self::mm( $input['print_height_mm'] ?? 0, 0, 1000 );
+		$t['print_paper']       = in_array( $input['print_paper'] ?? '', array( 'card', 'a4p', 'a4l' ), true ) ? $input['print_paper'] : 'card';
+		$t['print_offset_x']    = self::mm( $input['print_offset_x'] ?? 0, -100, 100 );
+		$t['print_offset_y']    = self::mm( $input['print_offset_y'] ?? 0, -100, 100 );
 		$t['email_subject']   = sanitize_text_field( $input['email_subject'] ?? '' );
 		$t['email_body']      = sanitize_textarea_field( $input['email_body'] ?? '' );
 

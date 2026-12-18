@@ -24,6 +24,7 @@ class BC_Admin {
 		add_action( 'admin_post_bc_status', array( __CLASS__, 'handle_status' ) );
 		add_action( 'admin_post_bc_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_bc_email', array( __CLASS__, 'handle_email' ) );
+		add_action( 'admin_post_bc_print_test', array( __CLASS__, 'handle_print_test' ) );
 		add_action( 'wp_ajax_bc_preview', array( __CLASS__, 'ajax_preview' ) );
 	}
 
@@ -258,6 +259,40 @@ class BC_Admin {
 								</p>
 							<?php endif; ?>
 							<p class="description"><?php esc_html_e( 'Enregistrez pour pouvoir insérer les nouveaux champs dans les zones.', 'bon-cadeau' ); ?></p>
+						</div>
+
+						<div class="bc-panel">
+							<h2><?php esc_html_e( 'Impression sur vos bons pré-imprimés', 'bon-cadeau' ); ?></h2>
+							<p class="description"><?php esc_html_e( 'Pour mettre un bon déjà imprimé dans l’imprimante : seuls les textes sont imprimés, aux bons endroits.', 'bon-cadeau' ); ?></p>
+							<?php $layout = BC_Template::print_layout( $t ); ?>
+							<div class="bc-row">
+								<label><?php esc_html_e( 'Largeur du bon (mm)', 'bon-cadeau' ); ?>
+									<input type="number" step="0.5" min="0" name="print_width_mm" value="<?php echo esc_attr( $t['print_width_mm'] ? $t['print_width_mm'] : '' ); ?>" placeholder="<?php echo esc_attr( $layout ? $layout['card_w_mm'] : 210 ); ?>" />
+								</label>
+								<label><?php esc_html_e( 'Hauteur du bon (mm)', 'bon-cadeau' ); ?>
+									<input type="number" step="0.5" min="0" name="print_height_mm" value="<?php echo esc_attr( $t['print_height_mm'] ? $t['print_height_mm'] : '' ); ?>" placeholder="<?php echo esc_attr( $layout ? $layout['card_h_mm'] : '' ); ?>" />
+								</label>
+							</div>
+							<label><?php esc_html_e( 'Papier dans l’imprimante', 'bon-cadeau' ); ?>
+								<select name="print_paper">
+									<option value="card" <?php selected( $t['print_paper'], 'card' ); ?>><?php esc_html_e( 'Le bon lui-même (format personnalisé)', 'bon-cadeau' ); ?></option>
+									<option value="a4p" <?php selected( $t['print_paper'], 'a4p' ); ?>><?php esc_html_e( 'Feuille A4 portrait (bon en haut à gauche)', 'bon-cadeau' ); ?></option>
+									<option value="a4l" <?php selected( $t['print_paper'], 'a4l' ); ?>><?php esc_html_e( 'Feuille A4 paysage (bon en haut à gauche)', 'bon-cadeau' ); ?></option>
+								</select>
+							</label>
+							<div class="bc-row">
+								<label><?php esc_html_e( 'Décalage → (mm)', 'bon-cadeau' ); ?>
+									<input type="number" step="0.5" name="print_offset_x" value="<?php echo esc_attr( $t['print_offset_x'] ); ?>" />
+								</label>
+								<label><?php esc_html_e( 'Décalage ↓ (mm)', 'bon-cadeau' ); ?>
+									<input type="number" step="0.5" name="print_offset_y" value="<?php echo esc_attr( $t['print_offset_y'] ); ?>" />
+								</label>
+							</div>
+							<p class="description"><?php esc_html_e( 'Mesurez votre bon à la règle. Imprimez la page de test sur une feuille normale, posez-la sur votre bon à contre-jour : si le texte est trop à droite, mettez un décalage négatif (ex. -2).', 'bon-cadeau' ); ?></p>
+							<?php if ( $layout ) : ?>
+								<p><a class="button" target="_blank" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=bc_print_test' ), 'bc_print_test' ) ); ?>"><span class="dashicons dashicons-printer"></span> <?php esc_html_e( 'Page de test', 'bon-cadeau' ); ?></a></p>
+								<p class="description"><?php esc_html_e( 'Enregistrez le modèle avant d’imprimer le test. À l’impression, choisissez « Taille réelle » / « 100 % » (pas « Ajuster »).', 'bon-cadeau' ); ?></p>
+							<?php endif; ?>
 						</div>
 
 						<div class="bc-panel">
@@ -519,6 +554,7 @@ class BC_Admin {
 					<p>
 						<a class="button button-primary" href="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'pdf' ) + $lot_arg ) ); ?>"><?php echo esc_html( $is_lot ? __( 'Télécharger le PDF (tous les bons)', 'bon-cadeau' ) : __( 'Télécharger le PDF', 'bon-cadeau' ) ); ?></a>
 						<a class="button" href="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'print' ) + $lot_arg ) ); ?>" target="_blank"><span class="dashicons dashicons-printer"></span> <?php echo esc_html( $is_lot ? __( 'Imprimer tous les bons', 'bon-cadeau' ) : __( 'Imprimer', 'bon-cadeau' ) ); ?></a>
+						<a class="button" href="<?php echo esc_url( self::overlay_url( $new_id, $is_lot ) ); ?>" target="_blank"><span class="dashicons dashicons-media-text"></span> <?php esc_html_e( 'Imprimer sur mon bon pré-imprimé', 'bon-cadeau' ); ?></a>
 						<?php if ( ! $is_lot ) : ?>
 							<a class="button" href="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'png' ) ) ); ?>"><?php esc_html_e( 'Télécharger le PNG', 'bon-cadeau' ); ?></a>
 						<?php endif; ?>
@@ -603,6 +639,7 @@ class BC_Admin {
 							<a href="<?php echo esc_url( self::action_url( 'bc_download', $post->ID, array( 'format' => 'pdf' ) ) ); ?>">PDF</a> ·
 							<a href="<?php echo esc_url( self::action_url( 'bc_download', $post->ID, array( 'format' => 'png' ) ) ); ?>">PNG</a> ·
 							<a href="<?php echo esc_url( self::action_url( 'bc_download', $post->ID, array( 'format' => 'print' ) ) ); ?>" target="_blank"><?php esc_html_e( 'Imprimer', 'bon-cadeau' ); ?></a> ·
+							<a href="<?php echo esc_url( self::overlay_url( $post->ID ) ); ?>" target="_blank" title="<?php esc_attr_e( 'Texte seul, pour un bon déjà imprimé', 'bon-cadeau' ); ?>"><?php esc_html_e( 'Sur bon pré-imprimé', 'bon-cadeau' ); ?></a> ·
 							<?php if ( 'used' === $st ) : ?>
 								<a href="<?php echo esc_url( self::action_url( 'bc_status', $post->ID, array( 'status' => 'valid' ) ) ); ?>"><?php esc_html_e( 'Remettre valide', 'bon-cadeau' ); ?></a> ·
 							<?php else : ?>
@@ -704,6 +741,9 @@ img { display: block; max-width: 100%; max-height: 100vh; margin: 0 auto 20px; }
 			<?php
 			exit;
 		}
+		if ( 'texte' === $format ) {
+			self::send_pdf( BC_Vouchers::overlay_pdf( $ids ), str_replace( 'bon-cadeau', 'texte-bon-cadeau', str_replace( 'bons-cadeaux', 'texte-bons-cadeaux', $name ) ) );
+		}
 		if ( 'pdf' === $format ) {
 			$pdf = BC_Vouchers::pdf( $id, $lot );
 			header( 'Content-Type: application/pdf' );
@@ -718,6 +758,36 @@ img { display: block; max-width: 100%; max-height: 100vh; margin: 0 auto 20px; }
 		header( 'Content-Length: ' . filesize( $path ) );
 		readfile( $path ); // phpcs:ignore
 		exit;
+	}
+
+	/**
+	 * Output a PDF inline (opens in the browser, ready to print at 100 %).
+	 */
+	private static function send_pdf( $pdf, $name ) {
+		if ( is_wp_error( $pdf ) ) {
+			wp_die( esc_html( $pdf->get_error_message() ) );
+		}
+		nocache_headers();
+		header( 'Content-Type: application/pdf' );
+		header( 'Content-Disposition: inline; filename="' . $name . '.pdf"' );
+		header( 'Content-Length: ' . strlen( $pdf ) );
+		echo $pdf; // phpcs:ignore WordPress.Security.EscapeOutput
+		exit;
+	}
+
+	public static function handle_print_test() {
+		if ( ! current_user_can( bc_capability() ) ) {
+			wp_die( esc_html__( 'Accès refusé.', 'bon-cadeau' ), 403 );
+		}
+		check_admin_referer( 'bc_print_test' );
+		self::send_pdf( BC_Vouchers::overlay_pdf( null ), 'test-impression-bon-cadeau' );
+	}
+
+	/**
+	 * Link to the "text only" PDF for pre-printed vouchers.
+	 */
+	public static function overlay_url( $post_id, $lot = false ) {
+		return self::action_url( 'bc_download', $post_id, array( 'format' => 'texte' ) + ( $lot ? array( 'lot' => 1 ) : array() ) );
 	}
 
 	public static function handle_status() {

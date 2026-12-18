@@ -300,6 +300,7 @@ class BC_Mobile {
 				<button type="button" class="btn primary" id="bc-share" data-pdf="<?php echo esc_url( $pdf ); ?>" data-name="<?php echo esc_attr( $name ); ?>" hidden><?php esc_html_e( 'Partager (WhatsApp, SMS…)', 'bon-cadeau' ); ?></button>
 				<a class="btn" href="<?php echo esc_url( $pdf ); ?>"><?php esc_html_e( 'Télécharger le PDF', 'bon-cadeau' ); ?></a>
 				<a class="btn" href="<?php echo esc_url( $print ); ?>" target="_blank"><?php esc_html_e( 'Imprimer', 'bon-cadeau' ); ?></a>
+				<a class="btn" href="<?php echo esc_url( BC_Admin::overlay_url( $id ) ); ?>" target="_blank"><?php esc_html_e( 'Imprimer sur mon bon pré-imprimé', 'bon-cadeau' ); ?></a>
 			</div>
 
 			<form method="post" class="inline">
@@ -342,6 +343,7 @@ class BC_Mobile {
 				<button type="button" class="btn primary" id="bc-share" data-pdf="<?php echo esc_url( $pdf ); ?>" data-name="<?php echo esc_attr( $name ); ?>" hidden><?php esc_html_e( 'Partager tous les bons (WhatsApp, SMS…)', 'bon-cadeau' ); ?></button>
 				<a class="btn" href="<?php echo esc_url( $pdf ); ?>"><?php esc_html_e( 'Télécharger le PDF (tous les bons)', 'bon-cadeau' ); ?></a>
 				<a class="btn" href="<?php echo esc_url( $print ); ?>" target="_blank"><?php esc_html_e( 'Imprimer tous les bons', 'bon-cadeau' ); ?></a>
+				<a class="btn" href="<?php echo esc_url( BC_Admin::overlay_url( $first, true ) ); ?>" target="_blank"><?php esc_html_e( 'Imprimer sur mes bons pré-imprimés', 'bon-cadeau' ); ?></a>
 			</div>
 
 			<form method="post" class="inline">

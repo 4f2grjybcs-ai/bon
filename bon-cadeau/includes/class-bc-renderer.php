@@ -21,11 +21,21 @@ class BC_Renderer {
 	 * @param array  $values     Field values (key => string).
 	 * @return GdImage|resource|WP_Error
 	 */
-	public static function render( $background, array $zones, array $values ) {
+	public static function render( $background, array $zones, array $values, $text_only_ratio = null ) {
 		if ( ! function_exists( 'imagettftext' ) ) {
 			return new WP_Error( 'bc_gd', __( "L'extension PHP GD avec FreeType est requise.", 'bon-cadeau' ) );
 		}
-		$img = self::load_image( $background );
+		if ( $text_only_ratio ) {
+			// Text only, on white, for printing onto a pre-printed voucher: same width as the
+			// visual (so font sizes match), height from the real card ratio (no distortion).
+			$size = @getimagesize( $background );
+			$img  = $size ? imagecreatetruecolor( $size[0], max( 1, (int) round( $size[0] * $text_only_ratio ) ) ) : false;
+			if ( $img ) {
+				imagefill( $img, 0, 0, imagecolorallocate( $img, 255, 255, 255 ) );
+			}
+		} else {
+			$img = self::load_image( $background );
+		}
 		if ( ! $img ) {
 			return new WP_Error( 'bc_image', __( 'Impossible de lire le visuel du bon cadeau.', 'bon-cadeau' ) );
 		}
@@ -182,12 +192,13 @@ class BC_Renderer {
 	 * @param string[] $png_paths Rendered voucher PNGs.
 	 * @return string|false PDF binary.
 	 */
-	public static function pdf_from_pngs( array $png_paths ) {
+	public static function pdf_from_pngs( array $png_paths, array $layout = null ) {
 		// Objects 1 (catalog) and 2 (page tree) are written last, once the page list is known.
 		$objects = array( 1 => '', 2 => '' );
 		$kids    = array();
 		foreach ( $png_paths as $png_path ) {
-			$src = @imagecreatefrompng( $png_path );
+			// A path to a PNG, or an image already in memory.
+			$src = is_string( $png_path ) ? @imagecreatefrompng( $png_path ) : $png_path;
 			if ( ! $src ) {
 				return false;
 			}
@@ -200,20 +211,37 @@ class BC_Renderer {
 			imagecopy( $flat, $src, 0, 0, 0, 0, $w, $h );
 			imagedestroy( $src );
 
-			ob_start();
-			imagejpeg( $flat, null, 92 );
-			$jpeg = ob_get_clean();
+			if ( $layout ) {
+				// Lossless (PNG data): blank areas stay pure white, so nothing is printed there.
+				$image = self::png_stream( $flat, $w );
+			} else {
+				ob_start();
+				imagejpeg( $flat, null, 92 );
+				$image = array( '/Filter /DCTDecode', ob_get_clean() );
+			}
 			imagedestroy( $flat );
 
-			$scale   = 842 / max( $w, $h );
-			$page_w  = round( $w * $scale, 2 );
-			$page_h  = round( $h * $scale, 2 );
-			$content = sprintf( 'q %.2F 0 0 %.2F 0 0 cm /Im1 Do Q', $page_w, $page_h );
+			if ( $layout ) {
+				// Exact physical placement (PDF origin is bottom-left).
+				$page_w  = $layout['page_w'];
+				$page_h  = $layout['page_h'];
+				$bottom  = $page_h - $layout['y'] - $layout['h'];
+				$content = sprintf( 'q %.2F 0 0 %.2F %.2F %.2F cm /Im1 Do Q', $layout['w'], $layout['h'], $layout['x'], $bottom );
+				if ( ! empty( $layout['border'] ) ) {
+					// Test page: dashed outline of the voucher edges.
+					$content .= sprintf( "\nq 0.6 G 0.5 w [4 3] 0 d %.2F %.2F %.2F %.2F re S Q", $layout['x'], $bottom, $layout['w'], $layout['h'] );
+				}
+			} else {
+				$scale   = 842 / max( $w, $h );
+				$page_w  = round( $w * $scale, 2 );
+				$page_h  = round( $h * $scale, 2 );
+				$content = sprintf( 'q %.2F 0 0 %.2F 0 0 cm /Im1 Do Q', $page_w, $page_h );
+			}
 
 			$page_id    = count( $objects ) + 1;
 			$kids[]     = $page_id . ' 0 R';
 			$objects[]  = sprintf( '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2F %.2F] /Resources << /XObject << /Im1 %d 0 R >> >> /Contents %d 0 R >>', $page_w, $page_h, $page_id + 1, $page_id + 2 );
-			$objects[]  = sprintf( "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n%s\nendstream", $w, $h, strlen( $jpeg ), $jpeg );
+			$objects[]  = sprintf( "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 %s /Length %d >>\nstream\n%s\nendstream", $w, $h, $image[0], strlen( $image[1] ), $image[1] );
 			$objects[]  = sprintf( "<< /Length %d >>\nstream\n%s\nendstream", strlen( $content ), $content );
 		}
 		if ( ! $kids ) {
@@ -235,5 +263,29 @@ class BC_Renderer {
 		}
 		$pdf .= 'trailer << /Size ' . ( count( $objects ) + 1 ) . " /Root 1 0 R >>\nstartxref\n" . $xref . "\n%%EOF\n";
 		return $pdf;
+	}
+
+	/**
+	 * Image data for a PDF from GD, using the PNG's own compressed data (FlateDecode
+	 * with PNG predictors), which PDF readers decode natively.
+	 *
+	 * @return array [ filter/params, data ]
+	 */
+	private static function png_stream( $img, $w ) {
+		imagesavealpha( $img, false );
+		ob_start();
+		imagepng( $img, null, 6 );
+		$png  = ob_get_clean();
+		$data = '';
+		$pos  = 8; // Skip the PNG signature.
+		while ( $pos < strlen( $png ) ) {
+			$len  = unpack( 'N', substr( $png, $pos, 4 ) )[1];
+			$type = substr( $png, $pos + 4, 4 );
+			if ( 'IDAT' === $type ) {
+				$data .= substr( $png, $pos + 8, $len );
+			}
+			$pos += 12 + $len;
+		}
+		return array( sprintf( '/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns %d >>', $w ), $data );
 	}
 }

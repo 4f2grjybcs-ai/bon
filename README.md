@@ -43,6 +43,18 @@ Champ **Nombre de bons** (ordinateur et téléphone) : par exemple **2** pour de
 Chaque bon a **son propre code** (validé séparément), mais ils sont réunis en un **lot** :
 un seul PDF (une page par bon), une seule impression, un seul e-mail (qui liste tous les codes).
 
+### Imprimer sur vos bons déjà imprimés
+Bouton **« Imprimer sur mon bon pré-imprimé »** : un PDF avec **uniquement les textes**, à la taille
+réelle de votre bon, à imprimer sur un bon vierge mis dans l'imprimante.
+
+Réglage une fois pour toutes dans *Modèle du bon → Impression sur vos bons pré-imprimés* :
+1. Mesurez votre bon (largeur × hauteur en mm).
+2. Choisissez le papier : le bon lui-même (format personnalisé) ou une feuille A4 (bon en haut à gauche).
+3. **Page de test** : imprimez-la sur une feuille normale, posez-la sur un bon à contre-jour,
+   et corrigez si besoin avec les décalages (en mm, négatif = vers la gauche / le haut).
+
+À l'impression, choisissez toujours **« Taille réelle » / « 100 % »** (pas « Ajuster à la page »).
+
 ### 3. Gérer les bons
 *Bons cadeaux → Tous les bons*
 
