@@ -11,6 +11,7 @@ class BC_Vouchers {
 
 	const POST_TYPE = 'bc_voucher';
 	const COUNTER   = 'bon_cadeau_counter';
+	const MAX_QTY   = 20;
 
 	public static function register_post_type() {
 		register_post_type(
@@ -26,6 +27,87 @@ class BC_Vouchers {
 			)
 		);
 		add_action( 'before_delete_post', array( __CLASS__, 'delete_file' ) );
+	}
+
+	/**
+	 * Create several vouchers with the same details in one go (e.g. two vouchers
+	 * for two people). Each one gets its own code and number; they are linked
+	 * as a "lot" so they can be downloaded, printed and emailed together.
+	 *
+	 * @param array $input Unslashed form values, key => value.
+	 * @param int   $qty   Number of vouchers.
+	 * @return int[]|WP_Error Post IDs, in order.
+	 */
+	public static function create_many( array $input, $qty ) {
+		$qty = max( 1, min( self::MAX_QTY, (int) $qty ) );
+		if ( 1 === $qty ) {
+			$id = self::create( $input );
+			return is_wp_error( $id ) ? $id : array( $id );
+		}
+		$batch = wp_generate_password( 12, false, false );
+		$ids   = array();
+		for ( $i = 1; $i <= $qty; $i++ ) {
+			$one = $input;
+			// A code or number typed by hand gets a suffix so each voucher stays unique.
+			foreach ( array( 'code', 'numero' ) as $key ) {
+				if ( isset( $one[ $key ] ) && '' !== trim( (string) $one[ $key ] ) ) {
+					$one[ $key ] = trim( (string) $one[ $key ] ) . '-' . $i;
+				}
+			}
+			$id = self::create( $one );
+			if ( is_wp_error( $id ) ) {
+				// Keep it all-or-nothing.
+				foreach ( $ids as $done ) {
+					wp_delete_post( $done, true );
+				}
+				return $id;
+			}
+			update_post_meta( $id, '_bc_batch', $batch );
+			update_post_meta( $id, '_bc_batch_pos', $i );
+			$ids[] = $id;
+		}
+		return $ids;
+	}
+
+	/**
+	 * All vouchers of the lot the given voucher belongs to (itself only if none).
+	 *
+	 * @return int[]
+	 */
+	public static function batch_ids( $post_id ) {
+		$batch = get_post_meta( $post_id, '_bc_batch', true );
+		if ( ! $batch ) {
+			return array( (int) $post_id );
+		}
+		$ids = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => 'any',
+				'meta_key'       => '_bc_batch_pos',
+				'orderby'        => 'meta_value_num',
+				'order'          => 'ASC',
+				'meta_query'     => array( // phpcs:ignore
+					array(
+						'key'   => '_bc_batch',
+						'value' => $batch,
+					),
+				),
+				'fields'         => 'ids',
+				'posts_per_page' => self::MAX_QTY,
+			)
+		);
+		return $ids ? array_map( 'intval', $ids ) : array( (int) $post_id );
+	}
+
+	/**
+	 * PDF of one voucher, or of its whole lot (one page per voucher).
+	 *
+	 * @return string|false
+	 */
+	public static function pdf( $post_id, $whole_lot = false ) {
+		$ids   = $whole_lot ? self::batch_ids( $post_id ) : array( (int) $post_id );
+		$paths = array_filter( array_map( array( __CLASS__, 'file_path' ), $ids ) );
+		return $paths ? BC_Renderer::pdf_from_pngs( $paths ) : false;
 	}
 
 	/**
@@ -183,22 +265,31 @@ class BC_Vouchers {
 
 	/**
 	 * Email the voucher (PDF attached) to a recipient.
+	 * With $whole_lot, every voucher of the lot is in the PDF (one page each).
 	 *
 	 * @return bool
 	 */
-	public static function send_email( $post_id, $to ) {
-		$to   = sanitize_email( $to );
-		$path = self::file_path( $post_id );
-		if ( ! is_email( $to ) || ! $path ) {
+	public static function send_email( $post_id, $to, $whole_lot = false ) {
+		$to  = sanitize_email( $to );
+		$ids = $whole_lot ? self::batch_ids( $post_id ) : array( (int) $post_id );
+		if ( ! is_email( $to ) ) {
 			return false;
 		}
-		$template = BC_Template::get();
-		$values   = self::display_values( (array) get_post_meta( $post_id, '_bc_values', true ) );
-		$pdf      = BC_Renderer::pdf_from_png( $path );
+		$pdf = self::pdf( $post_id, $whole_lot );
 		if ( ! $pdf ) {
 			return false;
 		}
-		$tmp = trailingslashit( get_temp_dir() ) . 'bon-cadeau-' . sanitize_file_name( $values['code'] ) . '.pdf';
+		$template = BC_Template::get();
+		$values   = self::display_values( (array) get_post_meta( $ids[0], '_bc_values', true ) );
+		if ( count( $ids ) > 1 ) {
+			// "Code : {code}" lists every code of the lot.
+			$codes = array();
+			foreach ( $ids as $id ) {
+				$codes[] = get_post_meta( $id, '_bc_code', true );
+			}
+			$values['code'] = implode( ', ', $codes );
+		}
+		$tmp = trailingslashit( get_temp_dir() ) . ( count( $ids ) > 1 ? 'bons-cadeaux-' : 'bon-cadeau-' ) . sanitize_file_name( get_post_meta( $ids[0], '_bc_code', true ) ) . '.pdf';
 		file_put_contents( $tmp, $pdf );
 
 		$sent = wp_mail(
@@ -210,7 +301,9 @@ class BC_Vouchers {
 		);
 		wp_delete_file( $tmp );
 		if ( $sent ) {
-			update_post_meta( $post_id, '_bc_email', $to );
+			foreach ( $ids as $id ) {
+				update_post_meta( $id, '_bc_email', $to );
+			}
 		}
 		return $sent;
 	}

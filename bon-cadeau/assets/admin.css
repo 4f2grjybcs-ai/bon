@@ -202,3 +202,13 @@
 	max-width: 420px;
 	margin: 0 6px;
 }
+
+.bc-new-images {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.bc-new-images img {
+	flex: 1 1 280px;
+	max-width: 600px;
+}

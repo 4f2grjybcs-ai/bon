@@ -396,6 +396,13 @@ class BC_Admin {
 					<h2><?php esc_html_e( 'Envoi', 'bon-cadeau' ); ?></h2>
 					<table class="form-table" role="presentation">
 						<tr>
+							<th scope="row"><label for="bc-qty"><?php esc_html_e( 'Nombre de bons', 'bon-cadeau' ); ?></label></th>
+							<td>
+								<input type="number" id="bc-qty" name="bc_qty" min="1" max="<?php echo esc_attr( BC_Vouchers::MAX_QTY ); ?>" value="<?php echo esc_attr( $old['bc_qty'] ?? 1 ); ?>" class="small-text" />
+								<p class="description"><?php esc_html_e( 'Ex. : 2 pour deux bons identiques (chacun avec son propre code), réunis dans un seul PDF.', 'bon-cadeau' ); ?></p>
+							</td>
+						</tr>
+						<tr>
 							<th scope="row"><label for="bc-email"><?php esc_html_e( 'Envoyer par e-mail à', 'bon-cadeau' ); ?></label></th>
 							<td><input type="email" class="regular-text" id="bc-email" name="bc_email" value="<?php echo esc_attr( $old['bc_email'] ?? '' ); ?>" placeholder="<?php esc_attr_e( 'Optionnel', 'bon-cadeau' ); ?>" /></td>
 						</tr>
@@ -430,16 +437,19 @@ class BC_Admin {
 		$input = isset( $_POST['bc'] ) && is_array( $_POST['bc'] ) ? wp_unslash( $_POST['bc'] ) : array(); // phpcs:ignore -- sanitized in create().
 		$email = isset( $_POST['bc_email'] ) ? sanitize_email( wp_unslash( $_POST['bc_email'] ) ) : '';
 
-		$post_id = BC_Vouchers::create( array_map( 'strval', array_filter( $input, 'is_scalar' ) ) );
-		if ( is_wp_error( $post_id ) ) {
-			self::error( $post_id->get_error_message() );
-			set_transient( 'bc_old_' . get_current_user_id(), array_merge( $input, array( 'bc_email' => $email ) ), 300 );
+		$qty   = absint( $_POST['bc_qty'] ?? 1 );
+
+		$ids = BC_Vouchers::create_many( array_map( 'strval', array_filter( $input, 'is_scalar' ) ), $qty );
+		if ( is_wp_error( $ids ) ) {
+			self::error( $ids->get_error_message() );
+			set_transient( 'bc_old_' . get_current_user_id(), array_merge( $input, array( 'bc_email' => $email, 'bc_qty' => $qty ) ), 300 );
 			self::redirect( self::SLUG_CREATE );
 		}
+		$post_id = $ids[0];
 
 		$msg = 'created';
 		if ( $email ) {
-			$msg = BC_Vouchers::send_email( $post_id, $email ) ? 'mailed' : 'mailfailed';
+			$msg = BC_Vouchers::send_email( $post_id, $email, true ) ? 'mailed' : 'mailfailed';
 		}
 		self::redirect( self::SLUG_LIST, array( 'bc_msg' => $msg, 'bc_new' => $post_id ) );
 	}
@@ -491,20 +501,37 @@ class BC_Admin {
 				<p class="description"><?php esc_html_e( "Ouvrez ce lien sur votre téléphone (connecté à votre compte WordPress), puis « Ajouter à l'écran d'accueil » pour l'avoir comme une application.", 'bon-cadeau' ); ?></p>
 			</div>
 
-			<?php if ( $new_id && BC_Vouchers::POST_TYPE === get_post_type( $new_id ) ) : ?>
+			<?php
+			if ( $new_id && BC_Vouchers::POST_TYPE === get_post_type( $new_id ) ) :
+				$lot_ids = BC_Vouchers::batch_ids( $new_id );
+				$is_lot  = count( $lot_ids ) > 1;
+				$lot_arg = $is_lot ? array( 'lot' => 1 ) : array();
+				?>
 				<div class="bc-panel bc-new">
-					<img src="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'png', 'inline' => 1 ) ) ); ?>" alt="" />
+					<?php if ( $is_lot ) : ?>
+						<h2><?php echo esc_html( sprintf( /* translators: %d: number of vouchers */ __( 'Lot de %d bons cadeaux', 'bon-cadeau' ), count( $lot_ids ) ) ); ?></h2>
+					<?php endif; ?>
+					<div class="bc-new-images">
+						<?php foreach ( $lot_ids as $one ) : ?>
+							<img src="<?php echo esc_url( self::action_url( 'bc_download', $one, array( 'format' => 'png', 'inline' => 1 ) ) ); ?>" alt="" />
+						<?php endforeach; ?>
+					</div>
 					<p>
-						<a class="button button-primary" href="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'pdf' ) ) ); ?>"><?php esc_html_e( 'Télécharger le PDF', 'bon-cadeau' ); ?></a>
-						<a class="button" href="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'print' ) ) ); ?>" target="_blank"><span class="dashicons dashicons-printer"></span> <?php esc_html_e( 'Imprimer', 'bon-cadeau' ); ?></a>
-						<a class="button" href="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'png' ) ) ); ?>"><?php esc_html_e( 'Télécharger le PNG', 'bon-cadeau' ); ?></a>
+						<a class="button button-primary" href="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'pdf' ) + $lot_arg ) ); ?>"><?php echo esc_html( $is_lot ? __( 'Télécharger le PDF (tous les bons)', 'bon-cadeau' ) : __( 'Télécharger le PDF', 'bon-cadeau' ) ); ?></a>
+						<a class="button" href="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'print' ) + $lot_arg ) ); ?>" target="_blank"><span class="dashicons dashicons-printer"></span> <?php echo esc_html( $is_lot ? __( 'Imprimer tous les bons', 'bon-cadeau' ) : __( 'Imprimer', 'bon-cadeau' ) ); ?></a>
+						<?php if ( ! $is_lot ) : ?>
+							<a class="button" href="<?php echo esc_url( self::action_url( 'bc_download', $new_id, array( 'format' => 'png' ) ) ); ?>"><?php esc_html_e( 'Télécharger le PNG', 'bon-cadeau' ); ?></a>
+						<?php endif; ?>
 					</p>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="bc-inline-email">
 						<?php wp_nonce_field( 'bc_email_' . $new_id ); ?>
 						<input type="hidden" name="action" value="bc_email" />
 						<input type="hidden" name="id" value="<?php echo esc_attr( $new_id ); ?>" />
+						<?php if ( $is_lot ) : ?>
+							<input type="hidden" name="lot" value="1" />
+						<?php endif; ?>
 						<input type="email" name="email" required value="<?php echo esc_attr( get_post_meta( $new_id, '_bc_email', true ) ); ?>" placeholder="email@exemple.fr" />
-						<button class="button"><span class="dashicons dashicons-email"></span> <?php esc_html_e( 'Envoyer par e-mail (PDF joint)', 'bon-cadeau' ); ?></button>
+						<button class="button"><span class="dashicons dashicons-email"></span> <?php echo esc_html( $is_lot ? __( 'Envoyer tous les bons par e-mail (PDF joint)', 'bon-cadeau' ) : __( 'Envoyer par e-mail (PDF joint)', 'bon-cadeau' ) ); ?></button>
 					</form>
 				</div>
 			<?php endif; ?>
@@ -548,7 +575,15 @@ class BC_Admin {
 					$email   = get_post_meta( $post->ID, '_bc_email', true );
 					?>
 					<tr class="<?php echo $post->ID === $new_id ? 'bc-highlight' : ''; ?>">
-						<td><strong><?php echo esc_html( $display['code'] ?? $post->post_title ); ?></strong></td>
+						<td>
+							<strong><?php echo esc_html( $display['code'] ?? $post->post_title ); ?></strong>
+							<?php
+							$pos = (int) get_post_meta( $post->ID, '_bc_batch_pos', true );
+							if ( $pos ) :
+								?>
+								<br><small><?php echo esc_html( sprintf( /* translators: 1: position, 2: total */ __( 'Lot : bon %1$d / %2$d', 'bon-cadeau' ), $pos, count( BC_Vouchers::batch_ids( $post->ID ) ) ) ); ?></small>
+							<?php endif; ?>
+						</td>
 						<td><?php echo esc_html( $display['numero'] ?? '' ); ?></td>
 						<td><?php echo esc_html( $display['valeur'] ?? '' ); ?></td>
 						<td><?php echo esc_html( $display['beneficiaire'] ?? '' ); ?><?php echo $email ? '<br><small>' . esc_html( $email ) . '</small>' : ''; ?></td>
@@ -631,15 +666,16 @@ class BC_Admin {
 
 	public static function handle_download() {
 		$id     = self::voucher_from_request( 'bc_download' );
-		$path   = BC_Vouchers::file_path( $id );
 		$format = sanitize_key( $_GET['format'] ?? '' ); // phpcs:ignore
+		$lot    = ! empty( $_GET['lot'] ); // phpcs:ignore -- whole lot (several vouchers created together).
+		$ids    = $lot ? BC_Vouchers::batch_ids( $id ) : array( $id );
+		$path   = BC_Vouchers::file_path( $id );
 		if ( ! $path ) {
 			wp_die( esc_html__( 'Fichier introuvable.', 'bon-cadeau' ), 404 );
 		}
-		$name = 'bon-cadeau-' . sanitize_file_name( get_post_meta( $id, '_bc_code', true ) );
+		$name = ( count( $ids ) > 1 ? 'bons-cadeaux-' : 'bon-cadeau-' ) . sanitize_file_name( get_post_meta( $id, '_bc_code', true ) );
 		nocache_headers();
 		if ( 'print' === $format ) {
-			$src = self::action_url( 'bc_download', $id, array( 'format' => 'png', 'inline' => 1 ) );
 			header( 'Content-Type: text/html; charset=utf-8' );
 			?>
 <!doctype html>
@@ -647,15 +683,29 @@ class BC_Admin {
 <style>
 @page { margin: 0; }
 html, body { margin: 0; padding: 0; background: #fff; }
-img { display: block; max-width: 100%; max-height: 100vh; margin: 0 auto; }
-@media print { img { width: 100%; height: auto; max-height: none; page-break-inside: avoid; } }
+img { display: block; max-width: 100%; max-height: 100vh; margin: 0 auto 20px; }
+@media print {
+	img { width: 100%; height: auto; max-height: none; margin: 0; page-break-inside: avoid; page-break-after: always; break-after: page; }
+	img:last-child { page-break-after: auto; break-after: auto; }
+}
 </style></head>
-<body><img src="<?php echo esc_url( $src ); ?>" alt="" onload="setTimeout(function(){window.print();},200)"></body></html>
+<body>
+			<?php foreach ( $ids as $one ) : ?>
+<img src="<?php echo esc_url( self::action_url( 'bc_download', $one, array( 'format' => 'png', 'inline' => 1 ) ) ); ?>" alt="" />
+			<?php endforeach; ?>
+<script>
+(function () {
+	var imgs = Array.prototype.slice.call(document.images), left = imgs.length;
+	function done() { if (--left === 0) { setTimeout(function () { window.print(); }, 200); } }
+	imgs.forEach(function (img) { if (img.complete) { done(); } else { img.onload = img.onerror = done; } });
+})();
+</script>
+</body></html>
 			<?php
 			exit;
 		}
 		if ( 'pdf' === $format ) {
-			$pdf = BC_Renderer::pdf_from_png( $path );
+			$pdf = BC_Vouchers::pdf( $id, $lot );
 			header( 'Content-Type: application/pdf' );
 			header( 'Content-Disposition: ' . ( empty( $_GET['inline'] ) ? 'attachment' : 'inline' ) . '; filename="' . $name . '.pdf"' ); // phpcs:ignore
 			header( 'Content-Length: ' . strlen( $pdf ) );
@@ -685,7 +735,7 @@ img { display: block; max-width: 100%; max-height: 100vh; margin: 0 auto; }
 	public static function handle_email() {
 		$id    = self::voucher_from_request( 'bc_email' );
 		$email = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ); // phpcs:ignore
-		$ok    = BC_Vouchers::send_email( $id, $email );
+		$ok    = BC_Vouchers::send_email( $id, $email, ! empty( $_POST['lot'] ) ); // phpcs:ignore
 		self::redirect( self::SLUG_LIST, array( 'bc_msg' => $ok ? 'mailed' : 'mailfailed' ) );
 	}
 }

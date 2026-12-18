@@ -166,47 +166,67 @@ class BC_Renderer {
 	}
 
 	/**
-	 * Build a single-page PDF embedding the image (JPEG, quality 92).
-	 * The page keeps the image ratio, longest side = A4 long side (842pt).
+	 * Build a single-page PDF embedding the image.
 	 *
 	 * @param string $png_path Rendered voucher PNG.
 	 * @return string|false PDF binary.
 	 */
 	public static function pdf_from_png( $png_path ) {
-		$src = @imagecreatefrompng( $png_path );
-		if ( ! $src ) {
+		return self::pdf_from_pngs( array( $png_path ) );
+	}
+
+	/**
+	 * Build a PDF with one page per image (JPEG, quality 92).
+	 * Each page keeps its image ratio, longest side = A4 long side (842pt).
+	 *
+	 * @param string[] $png_paths Rendered voucher PNGs.
+	 * @return string|false PDF binary.
+	 */
+	public static function pdf_from_pngs( array $png_paths ) {
+		// Objects 1 (catalog) and 2 (page tree) are written last, once the page list is known.
+		$objects = array( 1 => '', 2 => '' );
+		$kids    = array();
+		foreach ( $png_paths as $png_path ) {
+			$src = @imagecreatefrompng( $png_path );
+			if ( ! $src ) {
+				return false;
+			}
+			$w = imagesx( $src );
+			$h = imagesy( $src );
+
+			// Flatten transparency on white before JPEG encoding.
+			$flat = imagecreatetruecolor( $w, $h );
+			imagefill( $flat, 0, 0, imagecolorallocate( $flat, 255, 255, 255 ) );
+			imagecopy( $flat, $src, 0, 0, 0, 0, $w, $h );
+			imagedestroy( $src );
+
+			ob_start();
+			imagejpeg( $flat, null, 92 );
+			$jpeg = ob_get_clean();
+			imagedestroy( $flat );
+
+			$scale   = 842 / max( $w, $h );
+			$page_w  = round( $w * $scale, 2 );
+			$page_h  = round( $h * $scale, 2 );
+			$content = sprintf( 'q %.2F 0 0 %.2F 0 0 cm /Im1 Do Q', $page_w, $page_h );
+
+			$page_id    = count( $objects ) + 1;
+			$kids[]     = $page_id . ' 0 R';
+			$objects[]  = sprintf( '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2F %.2F] /Resources << /XObject << /Im1 %d 0 R >> >> /Contents %d 0 R >>', $page_w, $page_h, $page_id + 1, $page_id + 2 );
+			$objects[]  = sprintf( "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n%s\nendstream", $w, $h, strlen( $jpeg ), $jpeg );
+			$objects[]  = sprintf( "<< /Length %d >>\nstream\n%s\nendstream", strlen( $content ), $content );
+		}
+		if ( ! $kids ) {
 			return false;
 		}
-		$w = imagesx( $src );
-		$h = imagesy( $src );
-
-		// Flatten transparency on white before JPEG encoding.
-		$flat = imagecreatetruecolor( $w, $h );
-		imagefill( $flat, 0, 0, imagecolorallocate( $flat, 255, 255, 255 ) );
-		imagecopy( $flat, $src, 0, 0, 0, 0, $w, $h );
-
-		ob_start();
-		imagejpeg( $flat, null, 92 );
-		$jpeg = ob_get_clean();
-
-		$scale  = 842 / max( $w, $h );
-		$page_w = round( $w * $scale, 2 );
-		$page_h = round( $h * $scale, 2 );
-
-		$content = sprintf( "q %.2F 0 0 %.2F 0 0 cm /Im1 Do Q", $page_w, $page_h );
-
-		$objects   = array();
-		$objects[] = '<< /Type /Catalog /Pages 2 0 R >>';
-		$objects[] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
-		$objects[] = sprintf( '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2F %.2F] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>', $page_w, $page_h );
-		$objects[] = sprintf( "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n%s\nendstream", $w, $h, strlen( $jpeg ), $jpeg );
-		$objects[] = sprintf( "<< /Length %d >>\nstream\n%s\nendstream", strlen( $content ), $content );
+		$objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+		$objects[2] = '<< /Type /Pages /Kids [' . implode( ' ', $kids ) . '] /Count ' . count( $kids ) . ' >>';
 
 		$pdf     = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
 		$offsets = array();
-		foreach ( $objects as $i => $obj ) {
+		foreach ( $objects as $id => $obj ) {
 			$offsets[] = strlen( $pdf );
-			$pdf      .= ( $i + 1 ) . " 0 obj\n" . $obj . "\nendobj\n";
+			$pdf      .= $id . " 0 obj\n" . $obj . "\nendobj\n";
 		}
 		$xref = strlen( $pdf );
 		$pdf .= "xref\n0 " . ( count( $objects ) + 1 ) . "\n0000000000 65535 f \n";

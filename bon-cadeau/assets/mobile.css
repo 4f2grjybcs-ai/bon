@@ -81,7 +81,7 @@ h1 {
 	margin-bottom: 5px;
 }
 
-input[type="text"], input[type="email"], input[type="date"], input[type="search"], textarea {
+input[type="text"], input[type="email"], input[type="date"], input[type="search"], input[type="number"], textarea {
 	width: 100%;
 	min-height: 48px;
 	padding: 10px 12px;
@@ -254,4 +254,44 @@ form.inline .btn { width: auto; flex-shrink: 0; }
 .tabs a.current {
 	color: var(--accent);
 	box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.qty {
+	display: flex;
+	gap: 8px;
+	align-items: stretch;
+}
+.qty .btn {
+	width: 56px;
+	flex-shrink: 0;
+	font-size: 1.4rem;
+	padding: 0;
+}
+.qty input {
+	text-align: center;
+	font-weight: 600;
+	font-size: 18px;
+	-moz-appearance: textfield;
+}
+.qty input::-webkit-outer-spin-button,
+.qty input::-webkit-inner-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+
+.lot-link {
+	display: inline-block;
+	margin-bottom: 12px;
+	color: var(--accent);
+	font-weight: 600;
+	text-decoration: none;
+}
+.lot-item {
+	display: block;
+	color: inherit;
+	text-decoration: none;
+	padding: 12px;
+}
+.lot-item .meta {
+	margin-top: 10px;
 }

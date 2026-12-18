@@ -100,6 +100,8 @@ class BC_Mobile {
 		self::header();
 		if ( 'bon' === $view && BC_Vouchers::POST_TYPE === get_post_type( $id ) ) {
 			self::view_voucher( $id );
+		} elseif ( 'lot' === $view && BC_Vouchers::POST_TYPE === get_post_type( $id ) ) {
+			self::view_lot( $id );
 		} elseif ( 'liste' === $view ) {
 			self::view_list();
 		} else {
@@ -120,18 +122,20 @@ class BC_Mobile {
 		if ( 'creer' === $do ) {
 			$input = isset( $_POST['bc'] ) && is_array( $_POST['bc'] ) ? wp_unslash( $_POST['bc'] ) : array(); // phpcs:ignore -- sanitized in create().
 			$email = sanitize_email( wp_unslash( $_POST['bc_email'] ?? '' ) );
-			$id    = BC_Vouchers::create( array_map( 'strval', array_filter( $input, 'is_scalar' ) ) );
-			if ( is_wp_error( $id ) ) {
-				set_transient( 'bc_m_error_' . get_current_user_id(), $id->get_error_message(), 60 );
-				set_transient( 'bc_m_old_' . get_current_user_id(), array_merge( $input, array( 'bc_email' => $email ) ), 300 );
+			$qty   = absint( $_POST['bc_qty'] ?? 1 );
+			$ids   = BC_Vouchers::create_many( array_map( 'strval', array_filter( $input, 'is_scalar' ) ), $qty );
+			if ( is_wp_error( $ids ) ) {
+				set_transient( 'bc_m_error_' . get_current_user_id(), $ids->get_error_message(), 60 );
+				set_transient( 'bc_m_old_' . get_current_user_id(), array_merge( $input, array( 'bc_email' => $email, 'bc_qty' => $qty ) ), 300 );
 				wp_safe_redirect( self::url() );
 				exit;
 			}
-			$msg = 'cree';
+			$id  = $ids[0];
+			$msg = count( $ids ) > 1 ? 'lot' : 'cree';
 			if ( $email ) {
-				$msg = BC_Vouchers::send_email( $id, $email ) ? 'envoye' : 'echec';
+				$msg = BC_Vouchers::send_email( $id, $email, true ) ? 'envoye' : 'echec';
 			}
-			wp_safe_redirect( self::url( array( 'vue' => 'bon', 'id' => $id, 'msg' => $msg ) ) );
+			wp_safe_redirect( self::url( array( 'vue' => count( $ids ) > 1 ? 'lot' : 'bon', 'id' => $id, 'msg' => $msg ) ) );
 			exit;
 		}
 
@@ -140,8 +144,9 @@ class BC_Mobile {
 			wp_die( esc_html__( 'Bon introuvable.', 'bon-cadeau' ), 404 );
 		}
 		if ( 'email' === $do ) {
-			$ok = BC_Vouchers::send_email( $id, sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ) );
-			wp_safe_redirect( self::url( array( 'vue' => 'bon', 'id' => $id, 'msg' => $ok ? 'envoye' : 'echec' ) ) );
+			$lot = ! empty( $_POST['lot'] );
+			$ok  = BC_Vouchers::send_email( $id, sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ), $lot );
+			wp_safe_redirect( self::url( array( 'vue' => $lot ? 'lot' : 'bon', 'id' => $id, 'msg' => $ok ? 'envoye' : 'echec' ) ) );
 			exit;
 		}
 		if ( 'statut' === $do ) {
@@ -163,7 +168,8 @@ class BC_Mobile {
 	private static function message() {
 		$messages = array(
 			'cree'   => array( 'ok', __( 'Bon cadeau créé.', 'bon-cadeau' ) ),
-			'envoye' => array( 'ok', __( 'Bon créé et envoyé par e-mail.', 'bon-cadeau' ) ),
+			'lot'    => array( 'ok', __( 'Bons cadeaux créés.', 'bon-cadeau' ) ),
+			'envoye' => array( 'ok', __( 'Envoyé par e-mail.', 'bon-cadeau' ) ),
 			'echec'  => array( 'err', __( "L'e-mail n'a pas pu être envoyé.", 'bon-cadeau' ) ),
 			'statut' => array( 'ok', __( 'Statut mis à jour.', 'bon-cadeau' ) ),
 		);
@@ -205,6 +211,16 @@ class BC_Mobile {
 				<?php self::input( $key, $fields[ $key ], $old[ $key ] ?? '', 'valeur' === $key ); ?>
 			<?php endforeach; ?>
 
+			<div class="field">
+				<span><?php esc_html_e( 'Nombre de bons', 'bon-cadeau' ); ?></span>
+				<div class="qty">
+					<button type="button" class="btn" data-step="-1" aria-label="<?php esc_attr_e( 'Moins', 'bon-cadeau' ); ?>">−</button>
+					<input type="number" name="bc_qty" id="bc-qty" min="1" max="<?php echo esc_attr( BC_Vouchers::MAX_QTY ); ?>" inputmode="numeric" value="<?php echo esc_attr( $old['bc_qty'] ?? 1 ); ?>" />
+					<button type="button" class="btn" data-step="1" aria-label="<?php esc_attr_e( 'Plus', 'bon-cadeau' ); ?>">+</button>
+				</div>
+				<p class="hint"><?php esc_html_e( 'Ex. : 2 bons biplace → 2 bons identiques, chacun avec son code, dans un seul PDF.', 'bon-cadeau' ); ?></p>
+			</div>
+
 			<label class="field">
 				<span><?php esc_html_e( 'Envoyer par e-mail à (optionnel)', 'bon-cadeau' ); ?></span>
 				<input type="email" name="bc_email" inputmode="email" autocomplete="email" value="<?php echo esc_attr( $old['bc_email'] ?? '' ); ?>" placeholder="email@exemple.fr" />
@@ -218,7 +234,7 @@ class BC_Mobile {
 				<?php endforeach; ?>
 			</details>
 
-			<button type="submit" class="btn primary big"><?php esc_html_e( 'Générer le bon', 'bon-cadeau' ); ?></button>
+			<button type="submit" class="btn primary big" id="bc-submit" data-one="<?php esc_attr_e( 'Générer le bon', 'bon-cadeau' ); ?>" data-many="<?php esc_attr_e( 'Générer les %d bons', 'bon-cadeau' ); ?>"><?php esc_html_e( 'Générer le bon', 'bon-cadeau' ); ?></button>
 		</form>
 		<?php
 	}
@@ -256,7 +272,16 @@ class BC_Mobile {
 		$print   = BC_Admin::action_url( 'bc_download', $id, array( 'format' => 'print' ) );
 		$name    = 'bon-cadeau-' . sanitize_file_name( $values['code'] ?? $id ) . '.pdf';
 
+		$lot_ids = BC_Vouchers::batch_ids( $id );
+
 		self::message();
+		if ( count( $lot_ids ) > 1 ) {
+			printf(
+				'<a class="lot-link" href="%s">%s</a>',
+				esc_url( self::url( array( 'vue' => 'lot', 'id' => $lot_ids[0] ) ) ),
+				esc_html( sprintf( /* translators: %d: number of vouchers */ __( '← Voir tout le lot (%d bons)', 'bon-cadeau' ), count( $lot_ids ) ) )
+			);
+		}
 		?>
 		<div class="card">
 			<img class="voucher" src="<?php echo esc_url( $png ); ?>" alt="" />
@@ -294,6 +319,60 @@ class BC_Mobile {
 				<?php endif; ?>
 			</form>
 		</div>
+		<a class="btn primary big" href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'Créer un autre bon', 'bon-cadeau' ); ?></a>
+		<?php
+	}
+
+	/**
+	 * Several vouchers created together: shared PDF / print / email.
+	 */
+	private static function view_lot( $id ) {
+		$ids   = BC_Vouchers::batch_ids( $id );
+		$first = $ids[0];
+		$pdf   = BC_Admin::action_url( 'bc_download', $first, array( 'format' => 'pdf', 'lot' => 1 ) );
+		$print = BC_Admin::action_url( 'bc_download', $first, array( 'format' => 'print', 'lot' => 1 ) );
+		$name  = 'bons-cadeaux-' . sanitize_file_name( get_post_meta( $first, '_bc_code', true ) ) . '.pdf';
+
+		self::message();
+		?>
+		<div class="card">
+			<h1><?php echo esc_html( sprintf( /* translators: %d: number of vouchers */ _n( '%d bon cadeau', '%d bons cadeaux', count( $ids ), 'bon-cadeau' ), count( $ids ) ) ); ?></h1>
+
+			<div class="actions">
+				<button type="button" class="btn primary" id="bc-share" data-pdf="<?php echo esc_url( $pdf ); ?>" data-name="<?php echo esc_attr( $name ); ?>" hidden><?php esc_html_e( 'Partager tous les bons (WhatsApp, SMS…)', 'bon-cadeau' ); ?></button>
+				<a class="btn" href="<?php echo esc_url( $pdf ); ?>"><?php esc_html_e( 'Télécharger le PDF (tous les bons)', 'bon-cadeau' ); ?></a>
+				<a class="btn" href="<?php echo esc_url( $print ); ?>" target="_blank"><?php esc_html_e( 'Imprimer tous les bons', 'bon-cadeau' ); ?></a>
+			</div>
+
+			<form method="post" class="inline">
+				<?php self::hidden( 'email', $first ); ?>
+				<input type="hidden" name="lot" value="1" />
+				<input type="email" name="email" inputmode="email" required value="<?php echo esc_attr( get_post_meta( $first, '_bc_email', true ) ); ?>" placeholder="email@exemple.fr" />
+				<button type="submit" class="btn"><?php esc_html_e( 'Envoyer tout', 'bon-cadeau' ); ?></button>
+			</form>
+		</div>
+
+		<?php
+		foreach ( $ids as $one ) :
+			$raw     = (array) get_post_meta( $one, '_bc_values', true );
+			$status  = get_post_meta( $one, '_bc_status', true );
+			$expired = ! empty( $raw['date_expiration'] ) && $raw['date_expiration'] < current_time( 'Y-m-d' );
+			?>
+			<a class="card lot-item" href="<?php echo esc_url( self::url( array( 'vue' => 'bon', 'id' => $one ) ) ); ?>">
+				<img class="voucher" src="<?php echo esc_url( BC_Admin::action_url( 'bc_download', $one, array( 'format' => 'png', 'inline' => 1 ) ) ); ?>" alt="" />
+				<span class="meta">
+					<strong><?php echo esc_html( $raw['code'] ?? '' ); ?></strong>
+					<?php if ( 'used' === $status ) : ?>
+						<span class="badge used"><?php esc_html_e( 'Utilisé', 'bon-cadeau' ); ?></span>
+					<?php elseif ( $expired ) : ?>
+						<span class="badge expired"><?php esc_html_e( 'Expiré', 'bon-cadeau' ); ?></span>
+					<?php else : ?>
+						<span class="badge valid"><?php esc_html_e( 'Valide', 'bon-cadeau' ); ?></span>
+					<?php endif; ?>
+				</span>
+			</a>
+		<?php endforeach; ?>
+
 		<a class="btn primary big" href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'Créer un autre bon', 'bon-cadeau' ); ?></a>
 		<?php
 	}
@@ -412,7 +491,7 @@ class BC_Mobile {
 </main>
 <nav class="tabs">
 		<?php foreach ( $tabs as $key => $tab ) : ?>
-	<a href="<?php echo esc_url( $tab[0] ); ?>" class="<?php echo ( $key === $view || ( 'bon' === $view && 'liste' === $key ) ) ? 'current' : ''; ?>"><?php echo esc_html( $tab[1] ); ?></a>
+	<a href="<?php echo esc_url( $tab[0] ); ?>" class="<?php echo ( $key === $view || ( in_array( $view, array( 'bon', 'lot' ), true ) && 'liste' === $key ) ) ? 'current' : ''; ?>"><?php echo esc_html( $tab[1] ); ?></a>
 		<?php endforeach; ?>
 </nav>
 <script>
@@ -436,6 +515,24 @@ class BC_Mobile {
 				}
 			});
 		}
+	}
+	// Quantity − / + buttons.
+	var qty = document.getElementById('bc-qty');
+	if (qty) {
+		document.querySelectorAll('.qty [data-step]').forEach(function (b) {
+			b.addEventListener('click', function () {
+				var v = (parseInt(qty.value, 10) || 1) + parseInt(b.dataset.step, 10);
+				qty.value = Math.max(1, Math.min(parseInt(qty.max, 10), v));
+				label();
+			});
+		});
+		var submit = document.getElementById('bc-submit');
+		var label = function () {
+			var n = parseInt(qty.value, 10) || 1;
+			submit.textContent = n > 1 ? submit.dataset.many.replace('%d', n) : submit.dataset.one;
+		};
+		qty.addEventListener('input', label);
+		label();
 	}
 	// Prevent double submit.
 	document.querySelectorAll('form').forEach(function (f) {

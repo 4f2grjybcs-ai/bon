@@ -38,6 +38,11 @@ Remplissez les champs utilisés par votre modèle. Les champs automatiques
 (code, numéro, dates) peuvent être laissés vides ou forcés. Indiquez éventuellement
 un e-mail pour l'envoyer directement.
 
+### Plusieurs bons en une fois
+Champ **Nombre de bons** (ordinateur et téléphone) : par exemple **2** pour deux bons biplace.
+Chaque bon a **son propre code** (validé séparément), mais ils sont réunis en un **lot** :
+un seul PDF (une page par bon), une seule impression, un seul e-mail (qui liste tous les codes).
+
 ### 3. Gérer les bons
 *Bons cadeaux → Tous les bons*
 
